@@ -10,7 +10,7 @@ One React component, `GungiApp`, with two tabs:
   - a friend on the same screen (with undo);
   - **Meruem**, our AlphaZero-style network (ONNX in the browser + a small Gumbel MCTS, 16/32/64 simulations);
   - the **classic bot**, our own alpha-beta search with 3 levels. It is labelled honestly as our own bot, not as a known engine.
-- **Rules**: the visual rules in English for a beginner. Every diagram is computed by the rules engine.
+- **Learn**: "Learn Gungi in 2 minutes" (7 short steps with Back/Next), a reference card for each of the 14 pieces, and an "Advanced rules" fold-out. Every diagram is computed by the rules engine.
 
 Rules: Beginner (fixed setup, towers of 2) and Advanced (players place their own army first, towers of 3).
 The engine is a port of our Python engine (`RecursiveLLm/research_notes/code/zero/gungigame.py`). The port was checked on
@@ -46,7 +46,8 @@ The engine is a port of our Python engine (`RecursiveLLm/research_notes/code/zer
    `const GungiApp = dynamic(() => import("@/components/gungi/components/GungiApp"), { ssr: false })` inside a client component also works.
 
 Props of `GungiApp`: `assetBase` (default `"/gungi"`, the URL prefix of `models/` and `ort/`), `initialTab` (`"play"` or `"rules"`), `className`.
-Separate pieces are exported too (`src/gungi/index.ts`): `GungiGame`, `GungiRules`, `Game` (the engine).
+Separate pieces are exported too (`src/gungi/index.ts`): `GungiGame`, `GungiRules`, `Game` (the engine). If you use `GungiGame` or `GungiRules` on their own,
+wrap them in `SettingsProvider` (from `components/settings.tsx`) for the Symbols/Kanji setting; without it they use symbols with names.
 
 Tested: a fresh Next.js 16 app (production build, Turbopack) with the folder copied as above: static prerender OK, no console
 errors in Chromium, Meruem answers with 32 simulations in about 1.3 to 2.5 s (the first move also loads the model, about 1 s more).
@@ -54,7 +55,11 @@ errors in Chromium, Meruem answers with 32 simulations in about 1.3 to 2.5 s (th
 Notes for the integration:
 - Styles: `GungiApp` imports `gungi.css`, a plain stylesheet where every rule is scoped under `.gungi` (class prefix `gq-`).
   Next's App Router allows this import from a component. Tailwind's preflight lives in a CSS layer, so it does not override these styles.
-- The board and pieces use system fonts only (Japanese serif fonts for the kanji: Hiragino, Yu Mincho, Noto Serif JP...). Nothing is downloaded from a font service.
+- Pieces are drawn as our own SVG symbols (`components/pieceIcons.tsx`) with a short name (SOL, SAM...) when the squares are large enough;
+  the full name is in the hover title, the hands, the move list and the selected-piece panel. A settings menu (gear button) switches to
+  kanji and hides the short names; the choice is kept in `localStorage` under `gungi.settings`. Kanji use system fonts only.
+- Board size: as large as the window allows, `min(100svh - 190px, 820px)` (about 710 px on a 900 px-high screen, 610 px on 800 px);
+  the hands and the move list sit in the side panel. Under 900 px wide everything stacks (board first).
 - The bots run in a Web Worker (`new Worker(new URL("./bot.worker.ts", import.meta.url))`), so the page never freezes. Next bundles it automatically.
 - Light theme, made for a white page. Colours are CSS variables at the top of `gungi.css` (`--gq-ink`, `--gq-red`, ...).
 - Mobile: one column under 900 px wide; tested at 390 px. Respects "reduce motion".
@@ -87,8 +92,8 @@ The current file is generation 2 of the run that started the same day: it plays 
 
 | What | Raw | Gzip | When it loads |
 |---|---|---|---|
-| Our JavaScript (engine, interface, rules), React excluded | 85 KB | 22 KB | with the page |
-| `gungi.css` | 25 KB | 6 KB | with the page |
+| Our JavaScript (engine, interface, rules), React excluded | about 85 KB | about 22 KB | with the page |
+| `gungi.css` | 20 KB | 5 KB | with the page |
 | Bot worker (classic bot + search) | 18 KB | | first bot move |
 | onnxruntime glue (JavaScript) | 75 KB | | first Meruem move |
 | `ort-wasm-simd-threaded.wasm` | 14.8 MB | 3.9 MB | first Meruem move |
@@ -123,9 +128,12 @@ src/gungi/
   ai/mcts.ts            Meruem's search (Gumbel root + PUCT, port of mcts.py search_gumbel)
   ai/bot.worker.ts      Web Worker: onnxruntime-web session + both bots
   ai/botClient.ts       main-thread wrapper of the worker
-  components/GungiApp.tsx    the card with Play / Rules tabs (default export)
-  components/GungiGame.tsx   start screen, game, end screen, "how to play" overlay
-  components/GungiRules.tsx  visual rules
+  components/GungiApp.tsx    the card with Play / Learn tabs (default export)
+  components/GungiGame.tsx   start screen, game, end screen, settings
+  components/GungiRules.tsx  Learn tab: 2-minute guide, piece reference, advanced rules
+  components/pieceIcons.tsx  the 14 piece symbols (our own SVG) and short names
+  components/settings.tsx    Symbols/Kanji and names-on-pieces setting (React context + localStorage)
+  components/diagrams.ts     engine-computed diagram positions
   components/Board.tsx, Tower.tsx, icons.tsx
   gungi.css
   index.ts
