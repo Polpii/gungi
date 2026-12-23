@@ -170,7 +170,7 @@
 
 /* ---------- play layout */
 .gq-play { display: grid; grid-template-columns: minmax(0, 1fr) minmax(250px, 320px); gap: clamp(14px, 2.5vw, 26px); align-items: start; }
-.gq-boardcol { display: flex; flex-direction: column; gap: 10px; max-width: 640px; width: 100%; margin: 0 auto; }
+.gq-boardcol { display: flex; flex-direction: column; gap: 10px; max-width: clamp(340px, calc(100vh - 250px), 640px); max-width: clamp(340px, calc(100svh - 250px), 640px); width: 100%; margin: 0 auto; }
 .gq-boardstage { position: relative; }
 .gq-player { background: var(--gq-card); border: 1.5px solid var(--gq-line); border-radius: 14px; padding: 8px 12px; transition: border-color 0.2s, box-shadow 0.2s; }
 .gq-player.gq-active { border-color: var(--gq-ink); box-shadow: 0 0 0 3px rgba(28, 25, 23, 0.07); }
