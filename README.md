@@ -27,7 +27,7 @@ search-tree moves, network input and move indices. Details: `verify/RESULTS.md`.
   mobility), three levels. It is not a known engine.
 
 Short strength checks (Beginner rules, colours alternating, `verify/match_classic.ts` and `verify/match_meruem.ts`):
-Easy vs random 6-0; Medium vs Easy 8-0; Hard vs Medium 3 wins, 1 draw, 0 losses in the first 4 games;
+Easy vs random 6-0; Medium vs Easy 8-0; Hard vs Medium 4 wins, 1 draw, 0 losses (5 games);
 Meruem (generation 2, 32 simulations) vs Easy: 0 wins, 1 draw, 3 losses. Meruem is still a beginner; newer checkpoints drop in (HANDOFF.md).
 
 ### Why there is no "known open-source Gungi bot"
