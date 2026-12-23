@@ -46,6 +46,11 @@ The engine is a port of our Python engine (`RecursiveLLm/research_notes/code/zer
    `const GungiApp = dynamic(() => import("@/components/gungi/components/GungiApp"), { ssr: false })` inside a client component also works.
 
 Props of `GungiApp`: `assetBase` (default `"/gungi"`, the URL prefix of `models/` and `ort/`), `initialTab` (`"play"` or `"rules"`), `className`.
+`GungiApp` connects the two tabs: the game's Rules button and "More about the <piece>" open the Learn tab on that piece's card,
+the Learn tab shows "Back to your game" while a game is in progress, and the guide's last step starts a first game.
+If you use the parts on their own: `GungiGame` takes `assetBase`, `onOpenRules?(piece?, tier?)`, `quickStart?` (change the number to start a
+Beginner game against the Classic bot, Easy) and `onGameState?(inProgress)`; `GungiRules` takes `onPlay`, `step`/`onStep` (to keep the guide step),
+`focus` (`{ type, tier, id }`, opens a piece card), `onBackToGame` and `onPlayBeginner`. All are optional.
 Separate pieces are exported too (`src/gungi/index.ts`): `GungiGame`, `GungiRules`, `Game` (the engine). If you use `GungiGame` or `GungiRules` on their own,
 wrap them in `SettingsProvider` (from `components/settings.tsx`) for the Symbols/Kanji setting; without it they use symbols with names.
 
@@ -58,11 +63,20 @@ Notes for the integration:
 - Pieces are drawn as our own SVG symbols (`components/pieceIcons.tsx`) with a short name (SOL, SAM...) when the squares are large enough;
   the full name is in the hover title, the hands, the move list and the selected-piece panel. A settings menu (gear button) switches to
   kanji and hides the short names; the choice is kept in `localStorage` under `gungi.settings`. Kanji use system fonts only.
-- Board size: as large as the window allows, `min(100svh - 190px, 820px)` (about 710 px on a 900 px-high screen, 610 px on 800 px);
+- Board size: as large as the window allows, `min(100svh - 264px, 820px)` (about 710 px on a 900 px-high screen, 610 px on 800 px);
   the hands and the move list sit in the side panel. Under 900 px wide everything stacks (board first).
 - The bots run in a Web Worker (`new Worker(new URL("./bot.worker.ts", import.meta.url))`), so the page never freezes. Next bundles it automatically.
-- Light theme, made for a white page. Colours are CSS variables at the top of `gungi.css` (`--gq-ink`, `--gq-red`, ...).
-- Mobile: one column under 900 px wide; tested at 390 px. Respects "reduce motion".
+- Light theme, made for a white page. Colours are CSS variables at the top of `gungi.css` (`--gq-ink`, `--gq-accent`, ...).
+  Move markers: ink dots on empty squares, an ink ring with a "+" badge to stack on your own piece, vermilion corner wedges for captures,
+  ochre for the last move, red only for captures and danger. The marker ink is `--gq-mark` / `--gq-mark-dot` if you ever want another tone.
+- Sticky header: `--gq-sticky-top` (default `72px`, the portfolio's header) is used for `scroll-margin-top` (the game scrolls itself
+  into view when a game starts and ends) and for the Learn tab's sticky "Back to your game" bar. Set it on `.gungi` if the header changes.
+- Remembered in `localStorage`: `gungi.settings` (pieces, names), `gungi.setup` (last opponent, rules, side, level), `gungi.seen`
+  (first-visit welcome shown), `gungi.coach` (tips on/off; tips turn off by themselves after 3 finished games), `gungi.games`, `gungi.handHint`.
+- Meruem's first move downloads the network and the WebAssembly binary inside the worker (both fetched by our code, so the page shows a real
+  progress bar in MB; the wasm is handed to onnxruntime through `env.wasm.wasmBinary`). If the server sends compressed files without a
+  usable length, the bar falls back to an indeterminate one.
+- Mobile: one column under 900 px wide; tested at 390 px (no horizontal overflow). The hand of the player to move sits right under the board, the landing menu and the end card are sheets at the bottom of the screen, and touch targets are 44 px. Respects "reduce motion".
 - No dates appear anywhere in the component. The project year is for the portfolio entry to set (the user chose 2026).
 
 ## The model file, and how to swap it
@@ -127,13 +141,14 @@ src/gungi/
   ai/classic.ts         classic bot (alpha-beta, iterative deepening, quiescence; draft formation)
   ai/mcts.ts            Meruem's search (Gumbel root + PUCT, port of mcts.py search_gumbel)
   ai/bot.worker.ts      Web Worker: onnxruntime-web session + both bots
-  ai/botClient.ts       main-thread wrapper of the worker
+  ai/botClient.ts       main-thread wrapper of the worker (also reports the network download progress)
   components/GungiApp.tsx    the card with Play / Learn tabs (default export)
   components/GungiGame.tsx   start screen, game, end screen, settings
   components/GungiRules.tsx  Learn tab: 2-minute guide, piece reference, advanced rules
   components/pieceIcons.tsx  the 14 piece symbols (our own SVG) and short names
   components/settings.tsx    Symbols/Kanji and names-on-pieces setting (React context + localStorage)
   components/diagrams.ts     engine-computed diagram positions
+  components/tierText.ts     one-line "what standing higher changes" text for the cards
   components/Board.tsx, Tower.tsx, icons.tsx
   gungi.css
   index.ts
