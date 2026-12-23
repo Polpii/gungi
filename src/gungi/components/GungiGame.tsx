@@ -454,7 +454,7 @@ export function GungiGame({ assetBase = "/gungi", onOpenRules }: GungiGameProps)
         {g.draft && humanTurn && (
           <div className="gq-draftbar">
             <button type="button" className="gq-primary gq-small" disabled={!legal.some((m) => m.k === "done")} onClick={() => play({ k: "done" })}><IconCheck /> Ready</button>
-            <button type="button" className="gq-ghost gq-small" onClick={() => setAutoDraft(true)} disabled={autoDraft}><IconSpark /> Auto-place my army</button>
+            <button type="button" className="gq-ghost gq-small" onClick={() => setAutoDraft(true)} disabled={autoDraft}><IconSpark /> {setup.opp === "pvp" ? "Auto-place both armies" : "Auto-place my army"}</button>
           </div>
         )}
 
