@@ -11,7 +11,7 @@ import { IconBook, IconBrain, IconCheck, IconChip, IconClose, IconFlip, IconFrie
 type Opp = "pvp" | "meruem" | "classic";
 type Rules = "beginner" | "advanced";
 interface Setup { opp: Opp; rules: Rules; side: 0 | 1 | "random"; level: Level; sims: number }
-interface Entry { mv: string; side: number; text: string; draft: boolean }
+interface Entry { mv: string; side: number; text: string; title: string; draft: boolean }
 interface ModelMeta { name: string; label: string; modes: string[]; params: number; files: Record<string, string>; default?: string }
 
 export interface GungiGameProps {
@@ -107,13 +107,25 @@ export function GungiGame({ assetBase = "/gungi", onOpenRules }: GungiGameProps)
   const meruemOk = meruemModes.includes(setup.rules);
 
   useEffect(() => () => bot.current?.dispose(), []);
+  const modelFile = meta?.files?.[meta.default ?? "int8"] ?? meta?.files?.int8 ?? "meruem.int8.onnx";
+  const modelSpec = useMemo(() => ({ url: `${assetBase}/models/${modelFile}`, wasmBase: `${assetBase}/ort/` }), [assetBase, modelFile]);
+
+  // Esc clears the selection
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") { setSel(null); setPopover(null); } };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, []);
 
   const play = useCallback((m: Move) => {
     const gg = gRef.current;
     const text = describe(gg, m);
     const draft = gg.draft, side = gg.turn;
+    const t = m.k === "m" ? gg.board[m.from] : null;
+    const type = m.k === "d" ? m.type : t ? Math.abs(t[t.length - 1]) : 0;
+    const title = `${SIDE_NAME[side]}${type ? " " + PIECES[type].name : ""}`;
     gg.push(m);
-    setEntries((e) => [...e, { mv: moveStr(m), side, text, draft }]);
+    setEntries((e) => [...e, { mv: moveStr(m), side, text, title, draft }]);
     setSel(null); setPopover(null);
     setTick((t) => t + 1);
   }, []);
@@ -129,9 +141,8 @@ export function GungiGame({ assetBase = "/gungi", onOpenRules }: GungiGameProps)
     setThinking({ done: 0, total: opp === "meruem" && !g.draft ? setup.sims : 0 });
     setBotError(null);
     let alive = true;
-    const metaFile = meta?.files?.[meta.default ?? "int8"] ?? meta?.files?.int8 ?? "meruem.int8.onnx";
     bot.current.ask(
-      { mode: g.mode, history, bot: opp, level: setup.level, sims: setup.sims, model: { url: `${assetBase}/models/${metaFile}`, wasmBase: `${assetBase}/ort/` } },
+      { mode: g.mode, history, bot: opp, level: setup.level, sims: setup.sims, model: modelSpec },
       { onProgress: (done, total) => alive && setThinking({ done, total }), onLoading: (what) => alive && setThinking((t) => ({ done: 0, total: t?.total ?? 0, loading: what })) },
     ).then(async (a) => {
       if (!alive) return;
@@ -150,7 +161,7 @@ export function GungiGame({ assetBase = "/gungi", onOpenRules }: GungiGameProps)
       setBotError(err.message);
     });
     return () => { alive = false; };
-  }, [tick, screen, result, human, setup.opp, setup.level, setup.sims, assetBase, meta, play, g]);
+  }, [tick, screen, result, human, setup.opp, setup.level, setup.sims, modelSpec, play, g]);
 
   // automatic placement for the human during the draft
   useEffect(() => {
@@ -173,6 +184,10 @@ export function GungiGame({ assetBase = "/gungi", onOpenRules }: GungiGameProps)
     setEntries([]); setSel(null); setPopover(null); setThinking(null); setBotError(null); setShowEnd(false); setAutoDraft(false); setLastInfo("");
     setScreen("play");
     setTick((t) => t + 1);
+    if (s.opp === "meruem") {
+      if (!bot.current) bot.current = new BotClient();
+      bot.current.warm(modelSpec); // download the network while the player thinks about the first move
+    }
   };
 
   const undo = () => {
@@ -460,7 +475,7 @@ export function GungiGame({ assetBase = "/gungi", onOpenRules }: GungiGameProps)
                 <li key={i} className={e.draft ? "gq-h-draft" : ""}>
                   <span className="gq-hn">{i + 1}</span>
                   <span className={`gq-sidechip gq-tiny ${e.side === 0 ? "gq-w" : "gq-b"}`} aria-hidden />
-                  <span className="gq-ht">{e.text}</span>
+                  <span className="gq-ht" title={e.title}>{e.text}</span>
                 </li>
               ))}
             </ol>

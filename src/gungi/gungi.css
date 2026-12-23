@@ -313,7 +313,7 @@
 /* ---------- small screens */
 @media (max-width: 900px) {
   .gq-lobby { grid-template-columns: 1fr; }
-  .gq-lobby-preview { position: static; max-width: 420px; width: 100%; margin: 0 auto; order: -1; }
+  .gq-lobby-preview { position: static; max-width: 360px; width: 100%; margin: 0 auto; }
   .gq-play { grid-template-columns: 1fr; }
   .gq-side { position: static; }
   .gq-sec, .gq-explorer { grid-template-columns: 1fr; }
@@ -321,6 +321,8 @@
 }
 @media (max-width: 620px) {
   .gq-opps { grid-template-columns: 1fr; }
+  .gq-startrow .gq-primary { width: 100%; padding: 14px 22px; }
+  .gq-startrow { justify-content: center; }
   .gq-opp { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 10px; }
   .gq-opp-icon { margin: 0; }
   .gq-opp-sub { flex-basis: 100%; }

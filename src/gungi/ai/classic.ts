@@ -124,16 +124,19 @@ function quiesce(g: Game, alpha: number, beta: number, qd: number, ctx: Ctx): nu
   let stand = material(g, side);
   if (ctx.mobility) stand += MOB * (mine.mob - scan(g, 1 - side, false).mob);
   if (stand >= beta || qd <= 0) return stand;
+  // fail-soft: return the best value found, never the bound itself (a returned bound makes ties at the root)
+  let best = stand;
   if (stand > alpha) alpha = stand;
   for (const m of ordered(g, mine.caps, ctx, 60)) {
     if (victim(g, m) >= 1000) return WIN;
     g.push(m, false);
     const v = -quiesce(g, -beta, -alpha, qd - 1, ctx);
     g.pop();
+    if (v > best) best = v;
     if (v >= beta) return v;
     if (v > alpha) alpha = v;
   }
-  return alpha;
+  return best;
 }
 
 function negamax(g: Game, depth: number, alpha: number, beta: number, ply: number, ctx: Ctx): number {
@@ -209,8 +212,9 @@ export function classicMove(g0: Game, level: Level, rand: () => number = Math.ra
     if (Math.abs(alpha) > WIN / 2) break;
   }
   // pick the best score; easier levels add noise among moves that are not forced wins or losses
+  // `order` is sorted by score with a stable sort, so among equal scores the move searched first (the exact one) comes first
   let best = order[0], bestV = -Infinity;
-  for (const m of root) {
+  for (const m of order) {
     const s = scores.get(m);
     if (s === undefined) continue;
     const v = s + (Math.abs(s) > WIN / 2 ? 0 : (rand() - 0.5) * 2 * L.noise);

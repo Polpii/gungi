@@ -55,8 +55,8 @@ export class BotClient {
     this.worker = null;
   }
 
-  /** start the worker before the first move */
-  warm() {
-    this.ensure();
+  /** start the worker and load the network before the first move */
+  warm(model: ModelSpec) {
+    this.ensure().postMessage({ type: "warm", id: 0, model } satisfies BotRequest);
   }
 }

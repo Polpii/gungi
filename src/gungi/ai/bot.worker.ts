@@ -10,7 +10,7 @@ import { classicMove, draftMove, type Level } from "./classic";
 import { searchGumbel } from "./mcts";
 
 export interface ModelSpec { url: string; wasmBase: string }
-export type BotRequest = { type: "move"; id: number; mode: ModeName; history: string[]; bot: "meruem" | "classic"; level?: Level; sims?: number; model?: ModelSpec };
+export type BotRequest = { type: "warm"; id: number; model: ModelSpec } | { type: "move"; id: number; mode: ModeName; history: string[]; bot: "meruem" | "classic"; level?: Level; sims?: number; model?: ModelSpec };
 export type BotResponse =
   | { type: "progress"; id: number; done: number; total: number }
   | { type: "move"; id: number; move: string; info: Record<string, number | string> }
@@ -49,6 +49,7 @@ function replay(mode: ModeName, history: string[]) {
 
 self.onmessage = async (e: MessageEvent<BotRequest>) => {
   const req = e.data;
+  if (req.type === "warm") { getSession(req.model, req.id).catch(() => {}); return; }
   if (req.type !== "move") return;
   try {
     const g = replay(req.mode, req.history);
