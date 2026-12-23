@@ -1,0 +1,137 @@
+# Handoff: Gungi project page for the portfolio
+
+For the portfolio session (Next.js 16, App Router, Tailwind v4, on Vercel).
+Everything runs in the browser. No server, no API route and no environment variable are needed.
+
+## What it is
+
+One React component, `GungiApp`, with two tabs:
+- **Play**: a start screen (pick an opponent, the rules, your side), then the game. Opponents:
+  - a friend on the same screen (with undo);
+  - **Meruem**, our AlphaZero-style network (ONNX in the browser + a small Gumbel MCTS, 16/32/64 simulations);
+  - the **classic bot**, our own alpha-beta search with 3 levels. It is labelled honestly as our own bot, not as a known engine.
+- **Rules**: the visual rules in English for a beginner. Every diagram is computed by the rules engine.
+
+Rules: Beginner (fixed setup, towers of 2) and Advanced (players place their own army first, towers of 3).
+The engine is a port of our Python engine (`RecursiveLLm/research_notes/code/zero/gungigame.py`). The port was checked on
+1,261,641 positions with zero differences: see `verify/RESULTS.md`.
+
+## Drop it into the portfolio (about 5 minutes)
+
+1. Install the one runtime dependency in the portfolio:
+   ```
+   npm install onnxruntime-web@1.31.1
+   ```
+2. Copy the code: `GungiWeb/src/gungi/` to `my-portfolio/src/components/gungi/` (the whole folder).
+3. Copy the static files: `GungiWeb/public/gungi/` to `my-portfolio/public/gungi/`. It must contain:
+   - `public/gungi/models/meruem.int8.onnx` (5.7 MB, the network)
+   - `public/gungi/models/meruem.json` (model metadata, read by the interface)
+   - `public/gungi/ort/ort-wasm-simd-threaded.wasm` (14.8 MB, the onnxruntime WebAssembly binary)
+   (`meruem.onnx`, the full-precision model, is optional and not in git; the interface uses the int8 file.)
+4. Use it in a page. Simplest, a page of its own:
+   ```tsx
+   // src/app/projects/gungi/page.tsx
+   import GungiApp from "@/components/gungi/components/GungiApp";
+
+   export default function GungiPage() {
+     return (
+       <main className="mx-auto max-w-6xl px-4 py-10">
+         <GungiApp />
+       </main>
+     );
+   }
+   ```
+   Or as a widget inside the existing `ProjectDetailPage` (the portfolio already has `widget?: "meruem-paths" | ...`):
+   add `"gungi"` to that union and render `<GungiApp />` for it. If you prefer to keep it out of the server render,
+   `const GungiApp = dynamic(() => import("@/components/gungi/components/GungiApp"), { ssr: false })` inside a client component also works.
+
+Props of `GungiApp`: `assetBase` (default `"/gungi"`, the URL prefix of `models/` and `ort/`), `initialTab` (`"play"` or `"rules"`), `className`.
+Separate pieces are exported too (`src/gungi/index.ts`): `GungiGame`, `GungiRules`, `Game` (the engine).
+
+Tested: a fresh Next.js 16 app (production build, Turbopack) with the folder copied as above: static prerender OK, no console
+errors in Chromium, Meruem answers with 32 simulations in about 1.3 to 2.5 s (the first move also loads the model, about 1 s more).
+
+Notes for the integration:
+- Styles: `GungiApp` imports `gungi.css`, a plain stylesheet where every rule is scoped under `.gungi` (class prefix `gq-`).
+  Next's App Router allows this import from a component. Tailwind's preflight lives in a CSS layer, so it does not override these styles.
+- The board and pieces use system fonts only (Japanese serif fonts for the kanji: Hiragino, Yu Mincho, Noto Serif JP...). Nothing is downloaded from a font service.
+- The bots run in a Web Worker (`new Worker(new URL("./bot.worker.ts", import.meta.url))`), so the page never freezes. Next bundles it automatically.
+- Light theme, made for a white page. Colours are CSS variables at the top of `gungi.css` (`--gq-ink`, `--gq-red`, ...).
+- Mobile: one column under 900 px wide; tested at 390 px. Respects "reduce motion".
+- No dates appear anywhere in the component. The project year is for the portfolio entry to set (the user chose 2026).
+
+## The model file, and how to swap it
+
+The interface reads `public/gungi/models/meruem.json`:
+```json
+{ "name": "Meruem", "default": "int8", "label": "gungi4 generation 2 (early training)", "modes": ["beginner"],
+  "params": 5429024, "files": { "int8": "meruem.int8.onnx", "fp32": "meruem.onnx" }, ... }
+```
+- `files[default]` is the ONNX file loaded. `label` and `params` are shown on the start screen.
+- `modes` lists the rule sets Meruem may play. The current net was trained on Beginner only, so Advanced is greyed out for Meruem.
+  A future net trained on Advanced only needs `"modes": ["beginner", "advanced"]`.
+
+To put in a newer checkpoint (from the DGX run `~/meruem/zero/runs/gungi4/nets/`):
+```
+python tools/export_onnx.py checkpoints/NEW.pt ../RecursiveLLm/research_notes/code/zero public/gungi/models/meruem --int8 --label "gungi4 generation N"
+```
+This writes `meruem.onnx`, `meruem.int8.onnx` and `meruem.json`, and checks the ONNX outputs against PyTorch. Copy the int8 file and
+the JSON to the portfolio's `public/gungi/models/`. To avoid stale browser caches, you can give the file a new name
+(for example `meruem-g12.int8.onnx`) and write that name in `files.int8`.
+The network must keep the same input/output format (`code/zero/net.py`: inputs `sq` [B,81,3] and `gl` [B,31] as int64,
+outputs `policy` [B,28513] and `value` [B,3]); the export script handles that.
+
+The current file is generation 2 of the run that started the same day: it plays like a beginner. The interface says so ("still young").
+
+## Sizes
+
+| What | Raw | Gzip | When it loads |
+|---|---|---|---|
+| Our JavaScript (engine, interface, rules), React excluded | 85 KB | 22 KB | with the page |
+| `gungi.css` | 25 KB | 6 KB | with the page |
+| Bot worker (classic bot + search) | 18 KB | | first bot move |
+| onnxruntime glue (JavaScript) | 75 KB | | first Meruem move |
+| `ort-wasm-simd-threaded.wasm` | 14.8 MB | 3.9 MB | first Meruem move |
+| `meruem.int8.onnx` | 5.7 MB | | first Meruem move |
+
+Someone who only reads the rules, plays a friend or the classic bot never downloads the network or the WebAssembly.
+
+## Licences
+
+- Our code (engine port, interface, rules, classic bot, search): written for this project from our own Python code. No licence file
+  is added; the user decides (MIT would be the usual choice for a portfolio project).
+- onnxruntime-web: MIT (Microsoft). Its `.wasm` binary is redistributed unchanged in `public/gungi/ort/`. Notice in `THIRD_PARTY_NOTICES.md`.
+- React: MIT.
+- No code from other Gungi projects. ligungi (AGPL) was not read, run or copied. The only permissive Gungi AI found (Komugi, MIT)
+  was not used: its rules differ from the official ones (see the README).
+
+## Suggested project text (English, no dates)
+
+> **Gungi: the Hunter × Hunter board game, playable in the browser.** Gungi is the strategy game Meruem plays in *Hunter × Hunter*:
+> chess-like, but pieces stack into towers of up to three and you can drop reserve pieces onto the board. I wrote the rules engine
+> following the official rulebook, then checked the browser version against my Python engine on more than a million positions. You can play a friend,
+> a classic alpha-beta bot, or Meruem, my AlphaZero-style network that learns Gungi by playing against itself; its network and
+> tree search run entirely in your browser. A visual guide teaches the rules in a few minutes.
+
+## Files
+
+```
+src/gungi/
+  engine/game.ts        rules engine (port of gungigame.py), all four rule sets
+  engine/pieces.ts      piece names and one-line descriptions
+  ai/classic.ts         classic bot (alpha-beta, iterative deepening, quiescence; draft formation)
+  ai/mcts.ts            Meruem's search (Gumbel root + PUCT, port of mcts.py search_gumbel)
+  ai/bot.worker.ts      Web Worker: onnxruntime-web session + both bots
+  ai/botClient.ts       main-thread wrapper of the worker
+  components/GungiApp.tsx    the card with Play / Rules tabs (default export)
+  components/GungiGame.tsx   start screen, game, end screen, "how to play" overlay
+  components/GungiRules.tsx  visual rules
+  components/Board.tsx, Tower.tsx, icons.tsx
+  gungi.css
+  index.ts
+public/gungi/models/    meruem.int8.onnx, meruem.json
+public/gungi/ort/       ort-wasm-simd-threaded.wasm
+tools/export_onnx.py    checkpoint -> ONNX (+ int8) + JSON, with a PyTorch comparison
+verify/                 faithfulness check (dump_python.py, verify.ts, RESULTS.md) and match_classic.ts
+demo/, index.html       Vite demo (npm run dev)
+```

@@ -1,0 +1,9 @@
+node_modules/
+dist/
+*.tsbuildinfo
+# reference dump (regenerate with verify/dump_python.py) and logs
+verify/out/
+verify/*.log
+# the training checkpoint copied for the export, and the full-precision ONNX (regenerate with tools/export_onnx.py)
+checkpoints/
+public/gungi/models/meruem.onnx
