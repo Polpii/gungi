@@ -4,11 +4,12 @@
  * Every diagram is computed by the rules engine, so the pictures cannot drift from the rules the game uses.
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { FORT, GENERAL, Game, LANCER, MARSHAL, NINJA, SAMURAI, SOLDIER, TACT, JUMPS } from "../engine/game";
+import { CANNON, FORT, GENERAL, Game, LANCER, MARSHAL, MUSKET, NINJA, SAMURAI, SOLDIER, TACT, JUMPS } from "../engine/game";
 import { PIECE_ORDER, PIECES } from "../engine/pieces";
 import { draftMove } from "../ai/classic";
 import { Board, type Mark } from "./Board";
 import { Disc } from "./Tower";
+import { ABBR } from "./pieceIcons";
 import { after, explorer, marksOf, movesFrom, position, sq } from "./diagrams";
 import { tierNote } from "./tierText";
 import { IconLeft, IconPlay, IconRight } from "./icons";
@@ -16,12 +17,17 @@ import { IconLeft, IconPlay, IconRight } from "./icons";
 const crop = (x0: number, x1: number, y0: number, y1: number) => ({ x0, x1, y0, y1 });
 const hand1 = (type: number) => { const h = [new Array(15).fill(0), new Array(15).fill(0)]; h[0][type] = 1; return h; };
 
-function Pair({ a, b }: { a: ReactNode; b: ReactNode }) {
+/** how many steps the guide has (the app uses it to reopen the guide at step 1 after the last step) */
+export const GUIDE_STEPS = 7;
+const ADVANCED_ONLY = [CANNON, MUSKET, TACT];
+const TIER_LABEL = ["", "Alone", "On 1 piece", "On 2 pieces"];
+
+function Pair({ a, b, ca = "Before", cb = "After" }: { a: ReactNode; b: ReactNode; ca?: string; cb?: string }) {
   return (
     <div className="gq-pair">
-      <figure><figcaption>Before</figcaption>{a}</figure>
+      <figure><figcaption>{ca}</figcaption>{a}</figure>
       <span className="gq-arrow" aria-hidden>→</span>
-      <figure><figcaption>After</figcaption>{b}</figure>
+      <figure><figcaption>{cb}</figcaption>{b}</figure>
     </div>
   );
 }
@@ -73,6 +79,12 @@ export function GungiRules({ onPlay, step: stepProp, onStep, focus, onBackToGame
   const setStep = (s: number) => { setOwnStep(s); onStep?.(s); };
   const [tier, setTier] = useState(1);
   const [flash, setFlash] = useState<number | null>(null);
+  const [advOpen, setAdvOpen] = useState(false);
+  const openCard = (k: number) => {
+    setFlash(k);
+    requestAnimationFrame(() => document.getElementById(`gq-ref-${k}`)?.scrollIntoView({ block: "center", behavior: "smooth" }));
+    setTimeout(() => setFlash((f) => (f === k ? null : f)), 1400);
+  };
   const swipe = useRef<{ x: number; y: number } | null>(null);
 
   const D = useMemo(() => {
@@ -111,15 +123,18 @@ export function GungiRules({ onPlay, step: stepProp, onStep, focus, onBackToGame
     },
     {
       title: "Stack into towers",
-      text: <>Land on one of your pieces to stand on top of it. The higher a piece stands, the <b>farther</b> it moves. The number shows the height.</>,
-      fig: <Pair a={<Board board={D.st0.board} marks={marksOf([[sq(2, 1), "from"], [sq(2, 2), "stack"]])} size="mini" coords={false} crop={crop(0, 4, 0, 4)} />}
-        b={<Board board={D.st1.board} marks={marksOf(movesFrom(D.st1, sq(2, 2)))} size="mini" coords={false} crop={crop(0, 4, 0, 4)} />} />,
+      text: <>Move onto one of your own pieces to climb on top. Now it is a tower, and the piece on top moves <b>farther</b>: one extra square for each piece under it. On the board, a ring with a <b>+</b> shows where you can climb.
+        <span className="gq-guide-note">You can&apos;t climb onto a Marshal, or onto a tower taller than the one you stand on. In Beginner, towers are at most 2 high.</span></>,
+      fig: <Pair ca="Soldier: 1 step" cb="Soldier on a tower of 2: 2 steps"
+        a={<Board board={D.st0.board} marks={marksOf(movesFrom(D.st0, sq(2, 1)))} size="mini" coords={false} crop={crop(1, 3, 0, 4)} />}
+        b={<Board board={D.st1.board} marks={marksOf(movesFrom(D.st1, sq(2, 2)))} size="mini" coords={false} crop={crop(1, 3, 0, 4)} />} />,
     },
     {
       title: "Capture",
-      text: <>Move onto an enemy piece to capture it. You can capture a tower only if it is <b>not taller</b> than your piece; every enemy piece in it is removed.</>,
-      fig: <Pair a={<Board board={D.cap0.board} marks={marksOf([[sq(2, 1), "from"], [sq(2, 2), "capture"]])} size="mini" coords={false} crop={crop(0, 4, 0, 4)} />}
-        b={<Board board={D.cap1.board} size="mini" coords={false} crop={crop(0, 4, 0, 4)} lastMove={{ k: "m", from: sq(2, 1), to: sq(2, 2), mode: 1 }} />} />,
+      text: <>Move onto an enemy piece to <b>capture</b> it (the × mark). You can only capture a tower that is not taller than your own tower.
+        <span className="gq-guide-note">Or climb on top of the enemy piece instead: it stays trapped under yours. If a square shows both marks (× +), tapping it lets you choose: capture or climb.</span></>,
+      fig: <Pair a={<Board board={D.cap0.board} marks={marksOf([[sq(2, 1), "from"], [sq(2, 2), "capture"], [sq(2, 2), "stack"]])} size="mini" coords={false} crop={crop(1, 3, 0, 3)} />}
+        b={<Board board={D.cap1.board} size="mini" coords={false} crop={crop(1, 3, 0, 3)} lastMove={{ k: "m", from: sq(2, 1), to: sq(2, 2), mode: 1 }} />} />,
     },
     {
       title: "Place from your hand",
@@ -139,8 +154,20 @@ export function GungiRules({ onPlay, step: stepProp, onStep, focus, onBackToGame
     },
     {
       title: "That's it!",
-      text: <>Start with the <b>Beginner</b> rules: the armies are already set up. The pieces and the Advanced extras are below.</>,
-      fig: <Board board={D.beginner} size="mini" coords={false} />,
+      text: <>Start with the <b>Beginner</b> rules: the armies are already set up. Tap a piece below to see how it moves.</>,
+      fig: (
+        <div className="gq-figwrap">
+          <Board board={D.beginner} size="mini" coords={false} />
+          <div className="gq-army" aria-label="Your army">
+            <span className="gq-armyhead">Your army</span>
+            {PIECE_ORDER.filter((k) => !ADVANCED_ONLY.includes(k)).map((k) => (
+              <button key={k} type="button" className="gq-armycell" onClick={() => openCard(k)}>
+                <span className="gq-armydisc"><Disc piece={k} label={false} /></span>{PIECES[k].name}
+              </button>
+            ))}
+          </div>
+        </div>
+      ),
     },
   ];
   const last = steps.length - 1;
@@ -160,12 +187,24 @@ export function GungiRules({ onPlay, step: stepProp, onStep, focus, onBackToGame
     if (!focus) return;
     setTier(Math.min(3, Math.max(1, focus.tier)));
     setFlash(focus.type);
+    if (ADVANCED_ONLY.includes(focus.type)) setAdvOpen(true);
     const id = requestAnimationFrame(() => document.getElementById(`gq-ref-${focus.type}`)?.scrollIntoView({ block: "center", behavior: "smooth" }));
     const t = setTimeout(() => setFlash(null), 1400);
     return () => { cancelAnimationFrame(id); clearTimeout(t); };
   }, [focus]);
 
   const S = steps[step];
+  function card(k: number) {
+    const ex = explorer(k, tier);
+    return (
+      <article key={k} id={`gq-ref-${k}`} className={`gq-panel gq-refcard ${flash === k ? "gq-flashcard" : ""}`}>
+        <div className="gq-refhead"><span className="gq-reftoken"><Disc piece={k} label={false} /></span><b>{PIECES[k].name}</b><span className="gq-refabbr">{ABBR[k]}</span>{JUMPS[k] && <span className="gq-tag">jumps</span>}</div>
+        <Board board={ex.board} marks={ex.marks} crop={ex.crop} size="mini" coords={false} labels={false} label={`${PIECES[k].name} moves, ${TIER_LABEL[tier].toLowerCase()}`} />
+        <p>{PIECES[k].short}</p>
+        {tier > 1 && <p className="gq-tiernote"><b>Tower bonus:</b> {tierNote(k, tier)}</p>}
+      </article>
+    );
+  }
 
   return (
     <div className="gq-learn">
@@ -192,34 +231,33 @@ export function GungiRules({ onPlay, step: stepProp, onStep, focus, onBackToGame
             <button type="button" className="gq-ghost" onClick={() => setStep(step - 1)} disabled={step === 0}><IconLeft /> Back</button>
             {step < last
               ? <button type="button" className="gq-primary" onClick={() => setStep(step + 1)}>Next <IconRight /></button>
-              : (onPlayBeginner ?? onPlay) && <button type="button" className="gq-primary" onClick={onPlayBeginner ?? onPlay}><IconPlay /> Play your first game</button>}
+              : onBackToGame
+                ? <button type="button" className="gq-primary" onClick={onBackToGame}><IconLeft /> Back to your game</button>
+                : (onPlayBeginner ?? onPlay) && <button type="button" className="gq-primary" onClick={onPlayBeginner ?? onPlay}><IconPlay /> Play your first game</button>}
           </div>
-          {step === last && onPlayBeginner && onPlay && <button type="button" className="gq-textbtn gq-chooseopp" onClick={onPlay}>Choose an opponent</button>}
+          {step === last && onBackToGame && onPlayBeginner && <button type="button" className="gq-textbtn gq-chooseopp" onClick={onPlayBeginner}>Start a new Beginner game</button>}
+          {step === last && !onBackToGame && onPlayBeginner && onPlay && <button type="button" className="gq-textbtn gq-chooseopp" onClick={onPlay}>Choose an opponent</button>}
         </div>
       </section>
 
-      <section aria-label="Pieces">
+      <section aria-label="Pieces" id="gq-pieces">
         <div className="gq-sechead">
-          <h3>The 14 pieces</h3>
-          <p className="gq-muted gq-secsub">Moves from the middle of an empty board. Forward is up.</p>
-          <div className="gq-seg" role="radiogroup" aria-label="Tier">
-            {[1, 2, 3].map((t) => <button key={t} type="button" role="radio" aria-checked={tier === t} className={tier === t ? "gq-on" : ""} onClick={() => setTier(t)}>Tier {t}</button>)}
+          <h3>The pieces</h3>
+          <p className="gq-muted gq-secsub">How each piece moves, from the middle of an empty board (forward is up).</p>
+        </div>
+        <div className="gq-tierpick">
+          <span>A piece on top of a tower moves farther. Pick how high it stands:</span>
+          <div className="gq-seg" role="radiogroup" aria-label="How high the piece stands">
+            {[1, 2, 3].map((t) => <button key={t} type="button" role="radio" aria-checked={tier === t} className={tier === t ? "gq-on" : ""} onClick={() => setTier(t)}>{TIER_LABEL[t]}</button>)}
           </div>
         </div>
-        <p className="gq-reflegend"><span className="gq-swatch gq-sw-move" aria-hidden /> can move here <span className="gq-swatch gq-sw-jump" aria-hidden /> jumps over pieces <span className="gq-swatch gq-sw-from" aria-hidden /> the piece{tier > 1 ? ` (on a tower of ${tier})` : ""}</p>
-        <div className="gq-ref">
-          {PIECE_ORDER.map((k) => {
-            const ex = explorer(k, tier);
-            return (
-              <article key={k} id={`gq-ref-${k}`} className={`gq-panel gq-refcard ${flash === k ? "gq-flashcard" : ""}`}>
-                <div className="gq-refhead"><span className="gq-reftoken"><Disc piece={k} label={false} /></span><b>{PIECES[k].name}</b>{JUMPS[k] && <span className="gq-tag">jumps</span>}</div>
-                <Board board={ex.board} marks={ex.marks} crop={ex.crop} size="mini" coords={false} labels={false} label={`${PIECES[k].name} moves on tier ${tier}`} />
-                <p>{PIECES[k].short}</p>
-                {tier > 1 && <p className="gq-tiernote">{tierNote(k, tier)}</p>}
-              </article>
-            );
-          })}
-        </div>
+        <p className="gq-reflegend"><span className="gq-swatch gq-sw-move" aria-hidden /> can move here <span className="gq-swatch gq-sw-jump" aria-hidden /> jumps over pieces <span className="gq-swatch gq-sw-from" aria-hidden /> the piece</p>
+        <h4 className="gq-refgroup">In Beginner ({PIECE_ORDER.length - ADVANCED_ONLY.length})</h4>
+        <div className="gq-ref">{PIECE_ORDER.filter((k) => !ADVANCED_ONLY.includes(k)).map(card)}</div>
+        <details className="gq-advpieces" open={advOpen} onToggle={(e) => setAdvOpen((e.target as HTMLDetailsElement).open)}>
+          <summary>Advanced only ({ADVANCED_ONLY.length}): Cannon, Musketeer, Tactician</summary>
+          <div className="gq-ref">{ADVANCED_ONLY.map(card)}</div>
+        </details>
       </section>
 
       <details className="gq-panel gq-adv">

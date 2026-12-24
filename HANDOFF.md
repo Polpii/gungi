@@ -10,7 +10,8 @@ One React component, `GungiApp`, with two tabs:
   - a friend on the same screen (with undo);
   - **Meruem**, our AlphaZero-style network (ONNX in the browser + a small Gumbel MCTS, 16/32/64 simulations);
   - the **classic bot**, our own alpha-beta search with 3 levels. It is labelled honestly as our own bot, not as a known engine.
-- **Learn**: "Learn Gungi in 2 minutes" (7 short steps with Back/Next), a reference card for each of the 14 pieces, and an "Advanced rules" fold-out. Every diagram is computed by the rules engine.
+- **Learn**: "Learn Gungi in 2 minutes" (7 short steps with Back/Next), a reference card for each piece (the 11 Beginner pieces first,
+  the 3 Advanced-only pieces in a fold-out), and an "Advanced rules" fold-out. Every diagram is computed by the rules engine.
 
 Rules: Beginner (fixed setup, towers of 2) and Advanced (players place their own army first, towers of 3).
 The engine is a port of our Python engine (`RecursiveLLm/research_notes/code/zero/gungigame.py`). The port was checked on
@@ -47,10 +48,14 @@ The engine is a port of our Python engine (`RecursiveLLm/research_notes/code/zer
 
 Props of `GungiApp`: `assetBase` (default `"/gungi"`, the URL prefix of `models/` and `ort/`), `initialTab` (`"play"` or `"rules"`), `className`.
 `GungiApp` connects the two tabs: the game's Rules button and "More about the <piece>" open the Learn tab on that piece's card,
-the Learn tab shows "Back to your game" while a game is in progress, and the guide's last step starts a first game.
+the Learn tab shows "Back to your game" while a game is in progress, and the guide's last step starts a first game (or, while a game is
+in progress, offers "Back to your game"; starting a new game from Learn then asks first). The app header shows a **New game** button
+while a game screen is open; it opens a "Start a new game?" sheet (Play again with the same settings / Change opponent or rules / Keep playing).
 If you use the parts on their own: `GungiGame` takes `assetBase`, `onOpenRules?(piece?, tier?)`, `quickStart?` (change the number to start a
-Beginner game against the Classic bot, Easy) and `onGameState?(inProgress)`; `GungiRules` takes `onPlay`, `step`/`onStep` (to keep the guide step),
-`focus` (`{ type, tier, id }`, opens a piece card), `onBackToGame` and `onPlayBeginner`. All are optional.
+Beginner game against the Classic bot, Easy), `onGameState?(inProgress)`, `onScreenChange?(screen)` (`"lobby"` or `"play"`) and
+`newGameReq?` (change the number to open the "Start a new game?" sheet; when this prop is not given, the game's own tool row has a New game button);
+`GungiRules` takes `onPlay`, `step`/`onStep` (to keep the guide step), `focus` (`{ type, tier, id }`, opens a piece card), `onBackToGame` and
+`onPlayBeginner`, and exports `GUIDE_STEPS`. All are optional.
 Separate pieces are exported too (`src/gungi/index.ts`): `GungiGame`, `GungiRules`, `Game` (the engine). If you use `GungiGame` or `GungiRules` on their own,
 wrap them in `SettingsProvider` (from `components/settings.tsx`) for the Symbols/Kanji setting; without it they use symbols with names.
 
@@ -67,8 +72,12 @@ Notes for the integration:
   the hands and the move list sit in the side panel. Under 900 px wide everything stacks (board first).
 - The bots run in a Web Worker (`new Worker(new URL("./bot.worker.ts", import.meta.url))`), so the page never freezes. Next bundles it automatically.
 - Light theme, made for a white page. Colours are CSS variables at the top of `gungi.css` (`--gq-ink`, `--gq-accent`, ...).
-  Move markers: ink dots on empty squares, an ink ring with a "+" badge to stack on your own piece, vermilion corner wedges for captures,
-  ochre for the last move, red only for captures and danger. The marker ink is `--gq-mark` / `--gq-mark-dot` if you ever want another tone.
+  Move markers: ink dots on empty squares; every special target has a symbol badge in its top-left corner: "+" (ink) build a tower
+  on your piece or on an enemy, "×" (vermilion, with the corner wedges) capture, "⇄" betray, and one pill "× +" when a square offers both
+  (tapping it asks which). Closed squares get a dashed ring: a lock (bottom-left) for an enemy tower too tall to take, a "no" sign for your
+  own piece you can't climb on (Marshal, full tower, taller tower); tapping them says why on the board. The opponent's last move slides
+  slowly and keeps an arrow, dark corner brackets on its square and a dashed square where it came from (readable without colour), and the
+  status card says "<Opponent> just played ...". Pieces can be dragged as well as tapped. The marker ink is `--gq-mark` / `--gq-mark-dot`.
 - Sticky header: `--gq-sticky-top` (default `72px`, the portfolio's header) is used for `scroll-margin-top` (the game scrolls itself
   into view when a game starts and ends) and for the Learn tab's sticky "Back to your game" bar. Set it on `.gungi` if the header changes.
 - Remembered in `localStorage`: `gungi.settings` (pieces, names), `gungi.setup` (last opponent, rules, side, level), `gungi.seen`
@@ -76,7 +85,10 @@ Notes for the integration:
 - Meruem's first move downloads the network and the WebAssembly binary inside the worker (both fetched by our code, so the page shows a real
   progress bar in MB; the wasm is handed to onnxruntime through `env.wasm.wasmBinary`). If the server sends compressed files without a
   usable length, the bar falls back to an indeterminate one.
-- Mobile: one column under 900 px wide; tested at 390 px (no horizontal overflow). The hand of the player to move sits right under the board, the landing menu and the end card are sheets at the bottom of the screen, and touch targets are 44 px. Respects "reduce motion".
+- Mobile: one column under 900 px wide; tested at 390 px (no horizontal overflow). Under the board, in a fixed order: the status card
+  (always shown, one height), the selected-piece card (or the tip), your hand (one row that scrolls sideways), the tools, the moves and
+  the other hand (folded). The landing menu, the Display menu, the end card and the "Start a new game?" sheet are sheets at the bottom of
+  the screen, and touch targets are 44 px. Respects "reduce motion" (no slide or pulse; the last-move brackets and arrow stay).
 - No dates appear anywhere in the component. The project year is for the portfolio entry to set (the user chose 2026).
 
 ## The model file, and how to swap it
