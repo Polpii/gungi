@@ -551,7 +551,7 @@ export function GungiGame({ assetBase = "/gungi", onOpenRules, quickStart = 0, o
     const top = t[t.length - 1];
     if (pickInstead) {
       const n = nameOf(top);
-      opts.push({ label: `Pick the ${n} instead`, sub: "", tone: "mv", pick: () => { setPopover(null); setSel({ kind: "sq", sq }); } });
+      opts.push({ label: `No, just select my ${n}`, sub: "", tone: "mv", pick: () => { setPopover(null); setSel({ kind: "sq", sq }); } });
     }
     const tgt = !t.length ? "" : t.length > 1 ? ` → a tower of ${t.length}` : owner(top) === gg.turn ? ` → your ${nameOf(top)}` : ` → the ${SIDE_NAME[owner(top)]} ${nameOf(top)}`;
     setPopover({
@@ -722,8 +722,12 @@ export function GungiGame({ assetBase = "/gungi", onOpenRules, quickStart = 0, o
               <button type="button" className="gq-primary gq-big" onClick={firstGame}><IconPlay /> Play your first game</button>
               <small className="gq-hint gq-center">Easy computer · you play White · pieces already set up</small>
             </div>
+            <div className="gq-fv-opps" role="group" aria-label="Other opponents">
+              <button type="button" className="gq-ghost" onClick={() => start({ ...setup, opp: "meruem", rules: "beginner", side: 0 })}><IconBrain /> Play Meruem</button>
+              <button type="button" className="gq-ghost" onClick={() => start({ ...setup, opp: "pvp", rules: "beginner" })}><IconFriends /> Play a friend</button>
+            </div>
             {onOpenRules && <button type="button" className="gq-ghost gq-wide" onClick={() => { markSeen(); onOpenRules(); }}><IconBook /> Learn the rules first (2 min)</button>}
-            <button type="button" className="gq-textbtn" onClick={() => { setShowForm(true); markSeen(); }}>More ways to play (friend, Meruem, Advanced) ▸</button>
+            <button type="button" className="gq-textbtn" onClick={() => { setShowForm(true); markSeen(); }}>All options (level, colour, Advanced rules) ▸</button>
           </div>
         ) : (
           <div className="gq-panel gq-newgame">

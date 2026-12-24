@@ -739,3 +739,7 @@
 .gq-advpieces summary::-webkit-details-marker { display: none; }
 .gq-advpieces summary::before { content: "+"; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--gq-line2); font-weight: 500; color: var(--gq-ink2); }
 .gq-advpieces[open] summary::before { content: "−"; }
+
+/* welcome panel: the other two opponents one tap away */
+.gq-fv-opps { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.gq-fv-opps > button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
