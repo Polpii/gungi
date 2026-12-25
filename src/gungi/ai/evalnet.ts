@@ -5,6 +5,7 @@
  * a score in the classic evaluation's units (a soldier is about 1).
  */
 import { Game } from "../engine/game";
+import { evaluate } from "./classic";
 
 export const NFEAT = 81 * 3 * 14 * 2 + 81 * 14 * 2 + 14 * 5 * 2;
 const TOP0 = 81 * 3 * 14 * 2, HAND0 = TOP0 + 81 * 14 * 2;
@@ -28,18 +29,25 @@ export function features(g: Game, side: number = g.turn): number[] {
   return f;
 }
 
-export interface EvalNet { H: number; H2: number; scale: number; W1: Float32Array; b1: Float32Array; W2: Float32Array; b2: Float32Array; w3: Float32Array; b3: number }
+export interface EvalNet { residual: boolean; H: number; H2: number; scale: number; W1: Float32Array; b1: Float32Array; W2: Float32Array; b2: Float32Array; w3: Float32Array; b3: number }
 
-export function loadEvalNet(j: { H: number; H2: number; scale: number; W1: number[]; b1: number[]; W2: number[]; b2: number[]; w3: number[]; b3: number }): EvalNet {
-  return { H: j.H, H2: j.H2, scale: j.scale, W1: Float32Array.from(j.W1), b1: Float32Array.from(j.b1), W2: Float32Array.from(j.W2), b2: Float32Array.from(j.b2), w3: Float32Array.from(j.w3), b3: j.b3 };
+export function loadEvalNet(j: { residual?: boolean; H: number; H2: number; scale: number; W1: number[]; b1: number[]; W2: number[]; b2: number[]; w3: number[]; b3: number }): EvalNet {
+  return { residual: !!j.residual, H: j.H, H2: j.H2, scale: j.scale, W1: Float32Array.from(j.W1), b1: Float32Array.from(j.b1), W2: Float32Array.from(j.W2), b2: Float32Array.from(j.b2), w3: Float32Array.from(j.w3), b3: j.b3 };
 }
 
 /** W1 is NFEAT x H (row per feature), W2 is H x H2; clipped ReLU on both hidden layers; output tanh, mapped back by scale * atanh */
+/** residual nets add a learned correction (scale * raw output) to the hand-written evaluation */
 export function evalNet(net: EvalNet, g: Game, side: number): number {
+  if (net.residual) return evaluate(g, side) + net.scale * rawFeatures(net, features(g, side));
   return evalFeatures(net, features(g, side));
 }
 
 export function evalFeatures(net: EvalNet, idx: number[]): number {
+  const t = Math.tanh(rawFeatures(net, idx));
+  return net.scale * Math.atanh(Math.max(-0.999, Math.min(0.999, t)));
+}
+
+export function rawFeatures(net: EvalNet, idx: number[]): number {
   const { H, H2, W1, b1, W2, b2, w3 } = net;
   const h = new Float32Array(H);
   h.set(b1);
@@ -52,6 +60,5 @@ export function evalFeatures(net: EvalNet, idx: number[]): number {
     a = a < 0 ? 0 : a > 1 ? 1 : a;
     y += a * w3[k];
   }
-  const t = Math.tanh(y);
-  return net.scale * Math.atanh(Math.max(-0.999, Math.min(0.999, t)));
+  return y;
 }

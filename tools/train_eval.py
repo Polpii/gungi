@@ -11,17 +11,18 @@ NFEAT = 81 * 3 * 14 * 2 + 81 * 14 * 2 + 14 * 5 * 2
 
 
 def load(paths):
-    feats, ys = [], []
+    feats, ys, st = [], [], []
     for p in paths:
         with open(p) as f:
             for line in f:
                 line = line.rstrip("\n")
                 if not line:
                     continue
-                s, idx = line.split("\t")
-                feats.append([int(x) for x in idx.split()])
-                ys.append(float(s))
-    return feats, ys
+                parts = line.split("\t")
+                feats.append([int(x) for x in parts[-1].split()])
+                ys.append(float(parts[0]))
+                st.append(float(parts[1]) if len(parts) == 3 else 0.0)
+    return feats, ys, st
 
 
 class Net(nn.Module):
@@ -39,7 +40,7 @@ class Net(nn.Module):
         return self.l3(a).squeeze(1)
 
 
-def batches(feats, ys, bs, dev, shuffle):
+def batches(feats, ys, st, bs, dev, shuffle):
     order = list(range(len(ys)))
     if shuffle:
         random.shuffle(order)
@@ -48,7 +49,7 @@ def batches(feats, ys, bs, dev, shuffle):
         flat, offs, o = [], [], 0
         for j in ix:
             offs.append(o); flat.extend(feats[j]); o += len(feats[j])
-        yield (torch.tensor(flat, device=dev), torch.tensor(offs, device=dev), torch.tensor([ys[j] for j in ix], device=dev))
+        yield (torch.tensor(flat, device=dev), torch.tensor(offs, device=dev), torch.tensor([ys[j] for j in ix], device=dev), torch.tensor([st[j] for j in ix], device=dev))
 
 
 def main():
@@ -57,33 +58,39 @@ def main():
     ap.add_argument("--H", type=int, default=256); ap.add_argument("--H2", type=int, default=32)
     ap.add_argument("--epochs", type=int, default=30); ap.add_argument("--scale", type=float, default=4.0)
     ap.add_argument("--lr", type=float, default=1e-3); ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--residual", action="store_true", help="predict a correction added to the hand-written evaluation (column 2)")
     a = ap.parse_args()
     random.seed(a.seed); torch.manual_seed(a.seed)
     dev = "cuda" if torch.cuda.is_available() else "cpu"
-    ftr, ytr = load(a.train); fho, yho = load([a.holdout])
+    ftr, ytr, str_ = load(a.train); fho, yho, sho = load([a.holdout])
     ttr = [math.tanh(y / a.scale) for y in ytr]; tho = [math.tanh(y / a.scale) for y in yho]
     print(f"train {len(ttr)} held-out {len(tho)}; held-out target variance {sum(t*t for t in tho)/len(tho) - (sum(tho)/len(tho))**2:.4f}", flush=True)
+    base = sum((math.tanh(s / a.scale) - t) ** 2 for s, t in zip(sho, tho)) / len(tho)
+    print(f"held-out mse of the hand-written evaluation alone {base:.4f}", flush=True)
     net = Net(a.H, a.H2).to(dev)
+    if a.residual:
+        nn.init.zeros_(net.l3.weight); nn.init.zeros_(net.l3.bias)
+    pred = (lambda raw, s: torch.tanh((s + a.scale * raw) / a.scale)) if a.residual else (lambda raw, s: torch.tanh(raw))
     opt = torch.optim.Adam(net.parameters(), lr=a.lr)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, a.epochs)
     best, best_state = 1e9, None
     for ep in range(a.epochs):
         net.train()
-        for flat, offs, y in batches(ftr, ttr, 1024, dev, True):
-            loss = ((torch.tanh(net(flat, offs)) - y) ** 2).mean()
+        for flat, offs, y, s in batches(ftr, ttr, str_, 1024, dev, True):
+            loss = ((pred(net(flat, offs), s) - y) ** 2).mean()
             opt.zero_grad(); loss.backward(); opt.step()
         sched.step()
         net.eval(); se, agree, nz, n = 0.0, 0, 0, 0
         with torch.no_grad():
-            for flat, offs, y in batches(fho, tho, 4096, dev, False):
-                p = torch.tanh(net(flat, offs)); se += ((p - y) ** 2).sum().item(); n += len(y)
+            for flat, offs, y, s in batches(fho, tho, sho, 4096, dev, False):
+                p = pred(net(flat, offs), s); se += ((p - y) ** 2).sum().item(); n += len(y)
                 m = y.abs() > 0.05; nz += m.sum().item(); agree += ((p.sign() == y.sign()) & m).sum().item()
         mse = se / n
         print(f"epoch {ep+1} held-out mse {mse:.4f} sign agreement {agree/max(1,nz):.3f}", flush=True)
         if mse < best:
             best = mse; best_state = {k: v.detach().cpu().clone() for k, v in net.state_dict().items()}
     net.load_state_dict(best_state)
-    j = {"H": a.H, "H2": a.H2, "scale": a.scale,
+    j = {"residual": a.residual, "H": a.H, "H2": a.H2, "scale": a.scale,
          "W1": net.emb.weight.detach().cpu().flatten().tolist(), "b1": net.b1.detach().cpu().tolist(),
          "W2": net.l2.weight.detach().cpu().t().contiguous().flatten().tolist(), "b2": net.l2.bias.detach().cpu().tolist(),
          "w3": net.l3.weight.detach().cpu().flatten().tolist(), "b3": float(net.l3.bias.item()), "holdout_mse": best}

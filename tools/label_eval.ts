@@ -1,12 +1,12 @@
 /**
  * Phase 3a data: replay recorded games (match_classic JSON lines) and label each new position with the classic search score
- * at a fixed depth, from the side to move. One line per position: score <TAB> feature indices (src/gungi/ai/evalnet.ts).
+ * at a fixed depth, from the side to move. One line per position: score <TAB> hand-written evaluation <TAB> feature indices (src/gungi/ai/evalnet.ts).
  * label_eval OUT.tsv DEPTH SHARD NSHARDS FILE.jsonl...   (positions are split across shards by a hash of the position key)
  * With LABEL_NET=PATH.json in the environment, the search uses that learned evaluation at its leaves (phase 3c).
  */
 import { appendFileSync, readFileSync } from "node:fs";
 import { Game, parseMove, type ModeName } from "../src/gungi/engine/game";
-import { classicScores, setLeafEval } from "../src/gungi/ai/classic";
+import { classicScores, evaluate, setLeafEval } from "../src/gungi/ai/classic";
 import { evalNet, features, loadEvalNet } from "../src/gungi/ai/evalnet";
 
 const [out, depth, shard, nsh] = [process.argv[2], +process.argv[3], +process.argv[4], +process.argv[5]];
@@ -32,7 +32,7 @@ for (const f of files) {
             let top = -Infinity;
             for (const v of cs.scores.values()) if (v > top) top = v;
             const sc = Math.max(-50, Math.min(50, top));
-            buf.push(sc.toFixed(3) + "\t" + features(g).join(" "));
+            buf.push(sc.toFixed(3) + "\t" + evaluate(g, g.turn).toFixed(3) + "\t" + features(g).join(" "));
             n++;
             if (buf.length >= 200) { appendFileSync(out, buf.join("\n") + "\n"); buf = []; console.log(`${n} positions, ${((Date.now() - t0) / n).toFixed(0)} ms each`); }
           }
