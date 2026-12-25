@@ -103,7 +103,7 @@ function victim(g: Game, m: Move): number {
 
 interface Ctx { deadline: number; nodes: number; stop: boolean; killers: string[][]; mobility: boolean }
 
-const mkey = (m: Move) => (m.k === "m" ? `m${m.from},${m.to},${m.mode}` : m.k === "d" ? `d${m.type},${m.to},${m.betray}` : "x");
+export const mkey = (m: Move) => (m.k === "m" ? `m${m.from},${m.to},${m.mode}` : m.k === "d" ? `d${m.type},${m.to},${m.betray}` : "x");
 
 function ordered(g: Game, M: Move[], ctx: Ctx, ply: number): Move[] {
   const kill = ctx.killers[ply] ?? [];
@@ -227,6 +227,35 @@ export function classicMove(g0: Game, level: Level, rand: () => number = Math.ra
     if (v > bestV) { bestV = v; best = m; }
   }
   return { move: best, depth: done, nodes: ctx.nodes, score: scores.get(best) ?? 0 };
+}
+
+/**
+ * Scores of every legal move at a fixed depth, used by the veto option of tools/match_classic.ts (not by the page).
+ * Exact for moves within `delta` of the best, upper bounds for the others. If time runs out, the last finished depth is returned.
+ */
+export function classicScores(g0: Game, depth = 2, ms = 1500, delta = 1): { scores: Map<string, number>; depth: number } | null {
+  const g = g0.copy();
+  const root = g.moves();
+  const ctx: Ctx = { deadline: Date.now() + ms, nodes: 0, stop: false, killers: [], mobility: true };
+  let out: { scores: Map<string, number>; depth: number } | null = null;
+  let order = ordered(g, root, ctx, 0);
+  for (let d = 1; d <= depth; d++) {
+    const cur = new Map<string, number>();
+    let alpha = -Infinity;
+    for (const m of order) {
+      g.push(m, true);
+      const v = (g.hist.get(g.key()) ?? 0) >= 4 ? 0 : -negamax(g, d - 1, -Infinity, -(alpha - delta), 1, ctx);
+      g.pop();
+      if (ctx.stop) break;
+      cur.set(mkey(m), v);
+      if (v > alpha) alpha = v;
+    }
+    if (ctx.stop) break;
+    out = { scores: cur, depth: d };
+    order = order.slice().sort((a, b) => (cur.get(mkey(b)) ?? -Infinity) - (cur.get(mkey(a)) ?? -Infinity));
+    if (Math.abs(alpha) > WIN / 2) break;
+  }
+  return out;
 }
 
 // ---------- draft (advanced rules): a formation, written from White's side as (type, x, y); Black mirrors it
