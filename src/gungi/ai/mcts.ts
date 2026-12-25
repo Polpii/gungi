@@ -34,8 +34,23 @@ function gumbel(rand: () => number) {
   return -Math.log(-Math.log(Math.max(1e-12, Math.min(1 - 1e-12, rand()))));
 }
 
-export interface SearchOptions { sims: number; m?: number; noise?: boolean; c?: number; fpu?: number; cVisit?: number; cScale?: number; rand?: () => number; onSim?: (done: number) => void }
+export interface SearchOptions { sims: number; m?: number; shield?: boolean; noise?: boolean; c?: number; fpu?: number; cVisit?: number; cScale?: number; rand?: () => number; onSim?: (done: number) => void }
 export interface SearchResult { move: Move; value: number; visits: { move: Move; n: number; q: number; p: number }[] }
+
+/** true if, after move mv by the side to move, the opponent has a reply that wins at once (the game ends in its favour) */
+export function allowsWinIn1(g: Game, mv: Move): boolean {
+  g.push(mv);
+  try {
+    if (g.result() !== null) return false;
+    for (const r of g.moves()) {
+      g.push(r);
+      const res = g.result();
+      g.pop();
+      if (res !== null && res < 0) return true;
+    }
+    return false;
+  } finally { g.pop(); }
+}
 
 export async function searchGumbel(g: Game, evaluate: Evaluator, o: SearchOptions): Promise<SearchResult> {
   const { sims, m = 16, noise = true, c = 1.5, fpu = 0.2, cVisit = 50, cScale = 0.1, rand = Math.random } = o;
@@ -51,6 +66,15 @@ export async function searchGumbel(g: Game, evaluate: Evaluator, o: SearchOption
   let cand = Array.from({ length: n }, (_, i) => i).sort((a, b) => gum[b] + lg[b] - (gum[a] + lg[a])).slice(0, k);
   const win = g.winsAtOnce(rootMoves);
   if (win.length) { cand = [win[0]]; k = 1; }
+  else if (o.shield && n > 1) {
+    // mate shield: drop the root moves after which the opponent wins at once (mate or Marshal capture), if some move avoids that
+    const safe: number[] = [];
+    for (let i = 0; i < n; i++) if (!allowsWinIn1(g, rootMoves[i])) safe.push(i);
+    if (safe.length && safe.length < n) {
+      k = Math.min(m, safe.length);
+      cand = safe.sort((a, b) => gum[b] + lg[b] - (gum[a] + lg[a])).slice(0, k);
+    }
+  }
   const phases = k > 1 ? Math.max(1, Math.ceil(Math.log2(k))) : 1;
   let left = sims;
   let queue: number[] = [];
