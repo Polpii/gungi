@@ -10,7 +10,7 @@ import torch, torch.nn as nn
 NFEAT = 81 * 3 * 14 * 2 + 81 * 14 * 2 + 14 * 5 * 2
 
 
-def load(paths):
+def load(paths, quiet=None):
     feats, ys, st = [], [], []
     for p in paths:
         with open(p) as f:
@@ -21,7 +21,10 @@ def load(paths):
                 parts = line.split("\t")
                 feats.append([int(x) for x in parts[-1].split()])
                 ys.append(float(parts[0]))
-                st.append(float(parts[1]) if len(parts) == 3 else 0.0)
+                if quiet is not None:
+                    if len(parts) < 4 or abs(float(parts[2]) - float(parts[1])) > quiet:
+                        feats.pop(); ys.pop(); continue
+                st.append(float(parts[1]) if len(parts) >= 3 else 0.0)
     return feats, ys, st
 
 
@@ -58,11 +61,12 @@ def main():
     ap.add_argument("--H", type=int, default=256); ap.add_argument("--H2", type=int, default=32)
     ap.add_argument("--epochs", type=int, default=30); ap.add_argument("--scale", type=float, default=4.0)
     ap.add_argument("--lr", type=float, default=1e-3); ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--quiet", type=float, default=None, help="keep only positions where the quiescence score is within this of the hand-written evaluation (needs 4-column labels)")
     ap.add_argument("--residual", action="store_true", help="predict a correction added to the hand-written evaluation (column 2)")
     a = ap.parse_args()
     random.seed(a.seed); torch.manual_seed(a.seed)
     dev = "cuda" if torch.cuda.is_available() else "cpu"
-    ftr, ytr, str_ = load(a.train); fho, yho, sho = load([a.holdout])
+    ftr, ytr, str_ = load(a.train, a.quiet); fho, yho, sho = load([a.holdout], a.quiet)
     ttr = [math.tanh(y / a.scale) for y in ytr]; tho = [math.tanh(y / a.scale) for y in yho]
     print(f"train {len(ttr)} held-out {len(tho)}; held-out target variance {sum(t*t for t in tho)/len(tho) - (sum(tho)/len(tho))**2:.4f}", flush=True)
     base = sum((math.tanh(s / a.scale) - t) ** 2 for s, t in zip(sho, tho)) / len(tho)
