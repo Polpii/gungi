@@ -36,10 +36,14 @@ export function loadEvalNet(j: { H: number; H2: number; scale: number; W1: numbe
 
 /** W1 is NFEAT x H (row per feature), W2 is H x H2; clipped ReLU on both hidden layers; output tanh, mapped back by scale * atanh */
 export function evalNet(net: EvalNet, g: Game, side: number): number {
+  return evalFeatures(net, features(g, side));
+}
+
+export function evalFeatures(net: EvalNet, idx: number[]): number {
   const { H, H2, W1, b1, W2, b2, w3 } = net;
   const h = new Float32Array(H);
   h.set(b1);
-  for (const i of features(g, side)) { const o = i * H; for (let j = 0; j < H; j++) h[j] += W1[o + j]; }
+  for (const i of idx) { const o = i * H; for (let j = 0; j < H; j++) h[j] += W1[o + j]; }
   for (let j = 0; j < H; j++) h[j] = h[j] < 0 ? 0 : h[j] > 1 ? 1 : h[j];
   let y = net.b3;
   for (let k = 0; k < H2; k++) {
