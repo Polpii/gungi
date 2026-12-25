@@ -1,0 +1,44 @@
+/**
+ * Phase 3a data: replay recorded games (match_classic JSON lines) and label each new position with the classic search score
+ * at a fixed depth, from the side to move. One line per position: score <TAB> feature indices (src/gungi/ai/evalnet.ts).
+ * label_eval OUT.tsv DEPTH SHARD NSHARDS FILE.jsonl...   (positions are split across shards by a hash of the position key)
+ */
+import { appendFileSync, readFileSync } from "node:fs";
+import { Game, parseMove, type ModeName } from "../src/gungi/engine/game";
+import { classicScores } from "../src/gungi/ai/classic";
+import { features } from "../src/gungi/ai/evalnet";
+
+const [out, depth, shard, nsh] = [process.argv[2], +process.argv[3], +process.argv[4], +process.argv[5]];
+const files = process.argv.slice(6);
+const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
+const seen = new Set<string>();
+let n = 0, buf: string[] = [];
+const t0 = Date.now();
+for (const f of files) {
+  for (const line of readFileSync(f, "utf8").split("\n")) {
+    if (!line.trim()) continue;
+    const x = JSON.parse(line);
+    const g = new Game((x.mode ?? "beginner") as ModeName);
+    for (const s of x.played as string[]) {
+      if (g.result() !== null) break;
+      if (!g.draft) {
+        const k = g.key();
+        if (!seen.has(k) && hash(k) % nsh === shard) {
+          seen.add(k);
+          const cs = classicScores(g, depth, 1e9, 0);
+          if (cs) {
+            let top = -Infinity;
+            for (const v of cs.scores.values()) if (v > top) top = v;
+            const sc = Math.max(-50, Math.min(50, top));
+            buf.push(sc.toFixed(3) + "\t" + features(g).join(" "));
+            n++;
+            if (buf.length >= 200) { appendFileSync(out, buf.join("\n") + "\n"); buf = []; console.log(`${n} positions, ${((Date.now() - t0) / n).toFixed(0)} ms each`); }
+          }
+        }
+      }
+      g.push(parseMove(s));
+    }
+  }
+}
+if (buf.length) appendFileSync(out, buf.join("\n") + "\n");
+console.log(`done ${n} positions`);

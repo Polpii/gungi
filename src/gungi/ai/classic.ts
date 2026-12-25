@@ -101,6 +101,10 @@ function victim(g: Game, m: Move): number {
   return s;
 }
 
+/** optional learned evaluation for the leaves (tools and experiments; the page leaves it unset) */
+let leafEval: ((g: Game, side: number) => number) | null = null;
+export function setLeafEval(f: ((g: Game, side: number) => number) | null) { leafEval = f; }
+
 interface Ctx { deadline: number; nodes: number; stop: boolean; killers: string[][]; mobility: boolean }
 
 export const mkey = (m: Move) => (m.k === "m" ? `m${m.from},${m.to},${m.mode}` : m.k === "d" ? `d${m.type},${m.to},${m.betray}` : "x");
@@ -121,8 +125,12 @@ function quiesce(g: Game, alpha: number, beta: number, qd: number, ctx: Ctx): nu
   ctx.nodes++;
   const side = g.turn;
   const mine = scan(g, side, true);
-  let stand = material(g, side);
-  if (ctx.mobility) stand += MOB * (mine.mob - scan(g, 1 - side, false).mob);
+  let stand: number;
+  if (leafEval) stand = leafEval(g, side);
+  else {
+    stand = material(g, side);
+    if (ctx.mobility) stand += MOB * (mine.mob - scan(g, 1 - side, false).mob);
+  }
   if (stand >= beta || qd <= 0) return stand;
   // fail-soft: return the best value found, never the bound itself (a returned bound makes ties at the root)
   let best = stand;
@@ -177,10 +185,12 @@ function negamax(g: Game, depth: number, alpha: number, beta: number, ply: numbe
 
 export interface ClassicResult { move: Move; depth: number; nodes: number; score: number }
 
-export function classicMove(g0: Game, level: Level, rand: () => number = Math.random): ClassicResult {
+export interface LevelSpec { depth: number; ms: number; noise: number }
+
+export function classicMove(g0: Game, level: Level | LevelSpec, rand: () => number = Math.random): ClassicResult {
   const g = g0.copy();
   if (g.draft) return { move: draftMove(g, rand), depth: 0, nodes: 0, score: 0 };
-  const L = LEVELS[level];
+  const L = typeof level === "string" ? LEVELS[level] : level;
   const root = g.moves();
   if (!root.length) throw new Error("no legal move");
   const win = g.winsAtOnce(root);
