@@ -139,6 +139,12 @@ function quiesce(g: Game, alpha: number, beta: number, qd: number, ctx: Ctx): nu
   return best;
 }
 
+/** quiescence score (captures resolved, up to qd plies) for the side to move, in pawn-like units; WIN if the enemy Marshal can be taken */
+export function qscore(g0: Game, qd = 4): number {
+  const g = g0.copy();
+  return quiesce(g, -Infinity, Infinity, qd, { deadline: Infinity, nodes: 0, stop: false, killers: [], mobility: false });
+}
+
 function negamax(g: Game, depth: number, alpha: number, beta: number, ply: number, ctx: Ctx): number {
   if (g.winner !== null) return g.winner === g.turn ? WIN - ply : -(WIN - ply);
   if (g.ply >= 400) return 0;
