@@ -13,14 +13,15 @@ npm run verify     # faithfulness check (needs the Python dump in verify/out, se
 
 ## Rules engine and its check
 
-`src/gungi/engine/game.ts` is a line-by-line port of our Python engine (`RecursiveLLm/research_notes/code/zero/gungigame.py`),
+`src/gungi/engine/game.ts` is a line-by-line port of our Python engine (`gungigame.py`;
+the Python reference engine (gungigame.py) and the self-play training code live in a separate private research repository and are not part of this repo),
 for all four rule sets (intro, beginner, intermediate, advanced). It was checked against the Python engine on 3,000 random games
 and 12,000 special positions: 1,261,641 positions, 100.7 million legal moves, zero differences in legal moves, results,
 search-tree moves, network input and move indices. Details: `verify/RESULTS.md`.
 
 ## Opponents
 
-- **Meruem**: our AlphaZero-style network (`code/zero/net.py`: transformer, d=256, 6 layers, 8 heads, win/draw/loss value head),
+- **Meruem**: our AlphaZero-style network (transformer, d=256, 6 layers, 8 heads, win/draw/loss value head),
   exported to ONNX (`tools/export_onnx.py`, int8 by default) and run with onnxruntime-web in a Web Worker. The search is a port of
   our `search_gumbel` (Gumbel root, PUCT below), 16 / 32 / 64 simulations. The model file is swappable (`public/gungi/models/meruem.json`).
 - **Classic bot**: our own alpha-beta search (iterative deepening, killer moves, capture quiescence; material, hand, advancement and
@@ -42,4 +43,5 @@ The other permissive projects have no AI: gungi.js (MIT, https://github.com/jwyc
 
 ## Licences
 
-Third-party: onnxruntime-web (MIT), React (MIT); see `THIRD_PARTY_NOTICES.md`. No licence is set yet for our own code.
+Our code is released under the MIT licence (see `LICENSE`).
+Third-party: onnxruntime-web (MIT), React (MIT); see `THIRD_PARTY_NOTICES.md`.

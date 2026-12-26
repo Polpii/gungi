@@ -14,7 +14,7 @@ One React component, `GungiApp`, with two tabs:
   the 3 Advanced-only pieces in a fold-out), and an "Advanced rules" fold-out. Every diagram is computed by the rules engine.
 
 Rules: Beginner (fixed setup, towers of 2) and Advanced (players place their own army first, towers of 3).
-The engine is a port of our Python engine (`RecursiveLLm/research_notes/code/zero/gungigame.py`). The port was checked on
+The engine is a port of our Python engine (`gungigame.py`; the Python reference engine (gungigame.py) and the self-play training code live in a separate private research repository and are not part of this repo). The port was checked on
 1,261,641 positions with zero differences: see `verify/RESULTS.md`.
 
 ## Drop it into the portfolio (about 5 minutes)
@@ -102,14 +102,14 @@ The interface reads `public/gungi/models/meruem.json`:
 - `modes` lists the rule sets Meruem may play. The current net was trained on Beginner only, so Advanced is greyed out for Meruem.
   A future net trained on Advanced only needs `"modes": ["beginner", "advanced"]`.
 
-To put in a newer checkpoint (from the DGX run `~/meruem/zero/runs/gungi4/nets/`):
+To put in a newer checkpoint (the export needs the Python network code, which is not in this repo):
 ```
-python tools/export_onnx.py checkpoints/NEW.pt ../RecursiveLLm/research_notes/code/zero public/gungi/models/meruem --int8 --label "gungi4 generation N"
+python tools/export_onnx.py checkpoints/NEW.pt PATH_TO_PYTHON_CODE public/gungi/models/meruem --int8 --label "gungi4 generation N"
 ```
 This writes `meruem.onnx`, `meruem.int8.onnx` and `meruem.json`, and checks the ONNX outputs against PyTorch. Copy the int8 file and
 the JSON to the portfolio's `public/gungi/models/`. To avoid stale browser caches, you can give the file a new name
 (for example `meruem-g12.int8.onnx`) and write that name in `files.int8`.
-The network must keep the same input/output format (`code/zero/net.py`: inputs `sq` [B,81,3] and `gl` [B,31] as int64,
+The network must keep the same input/output format (`net.py` in the Python code: inputs `sq` [B,81,3] and `gl` [B,31] as int64,
 outputs `policy` [B,28513] and `value` [B,3]); the export script handles that.
 
 The current file is generation 2 of the run that started the same day: it plays like a beginner. The interface says so ("still young").
@@ -151,7 +151,7 @@ src/gungi/
   engine/game.ts        rules engine (port of gungigame.py), all four rule sets
   engine/pieces.ts      piece names and one-line descriptions
   ai/classic.ts         classic bot (alpha-beta, iterative deepening, quiescence; draft formation)
-  ai/mcts.ts            Meruem's search (Gumbel root + PUCT, port of mcts.py search_gumbel)
+  ai/mcts.ts            Meruem's search (Gumbel root + PUCT, port of our Python search_gumbel)
   ai/bot.worker.ts      Web Worker: onnxruntime-web session + both bots
   ai/botClient.ts       main-thread wrapper of the worker (also reports the network download progress)
   components/GungiApp.tsx    the card with Play / Learn tabs (default export)

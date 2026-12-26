@@ -2,6 +2,7 @@
   "name": "gungi-web",
   "version": "1.0.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "Gungi (Hunter x Hunter) in the browser: rules engine, interactive rules, Meruem (AlphaZero-style net) and a classic alpha-beta bot",
   "scripts": {

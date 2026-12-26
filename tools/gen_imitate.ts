@@ -1,5 +1,5 @@
 /**
- * Imitation games for Meruem's warm start (phase 2f, research_notes/GUNGI_ZERO_PLAN.md): the classic bot plays itself.
+ * Imitation games for Meruem's warm start (phase 2f of the training plan): the classic bot plays itself.
  * gen_imitate OUT.jsonl GAMES SEED [level=medium] [eps=0.1] [mode=beginner]
  * One JSON line per game: the moves played, the bot's choice at every position (the training target), the result for White.
  * With probability eps (eps_open in the first OPEN plies) a random legal move is played instead of the bot's choice (more varied positions); the target stays the bot's choice.

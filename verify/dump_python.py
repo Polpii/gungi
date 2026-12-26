@@ -10,7 +10,7 @@ check_gungi.py) followed by a few random moves. At every position it writes:
 Games are stored as their move lists, so the TypeScript side replays them from the start position.
 The first games of each mode also store the full move lists (not only hashes) to make a mismatch easy to read.
 
-Usage: python verify/dump_python.py PATH_TO_code/zero OUT_DIR [GAMES_PER_MODE] [WILD_PER_KIND] [SEED]
+Usage: python verify/dump_python.py PATH_TO_PYTHON_CODE OUT_DIR [GAMES_PER_MODE] [WILD_PER_KIND] [SEED]
 """
 import hashlib
 import json

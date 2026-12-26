@@ -1,6 +1,7 @@
 # Faithfulness check: TypeScript engine vs the Python engine
 
-Source of truth: `research_notes/code/zero/gungigame.py` (RecursiveLLm repository), win-in-one flag on (as in training).
+Source of truth: our Python engine `gungigame.py`, win-in-one flag on (as in training). The Python engine and the
+self-play training code live in a separate private research repository and are not part of this repo.
 Port: `src/gungi/engine/game.ts`.
 
 Method (`verify/dump_python.py`, then `verify/verify.ts`):
@@ -11,7 +12,7 @@ Method (`verify/dump_python.py`, then `verify/verify.ts`):
   (value + sorted rulebook moves), the network input `encode()`, and the policy index of every legal move.
 - TypeScript replays every game from its start, computes the same five things at every position and stops at the first difference.
 
-Run: `python verify/dump_python.py <code/zero> verify/out 750 1000 2025` (28 min on 14 processes), then `npm run verify` (15 min).
+Run: `python verify/dump_python.py <PATH_TO_PYTHON_CODE> verify/out 750 1000 2025` (28 min on 14 processes), then `npm run verify` (15 min).
 
 ## Result: ALL OK, zero differences
 

@@ -1,12 +1,12 @@
-"""Export a Meruem Zero Gungi checkpoint (code/zero/net.py format) to ONNX for the browser (onnxruntime-web).
+"""Export a Meruem Zero Gungi checkpoint (net.py format; the Python network code is in a separate private repository) to ONNX for the browser (onnxruntime-web).
 
 Inputs : sq int64 [B, 81, 3]  (Game.encode() square ids, one per tier)   gl int64 [B, 31] (globals)
 Outputs: policy float32 [B, 28513] (logits over every move index)          value float32 [B, 3] (win / draw / loss logits)
 Also writes a small JSON with the model's metadata (the interface reads it), and checks the ONNX outputs against PyTorch
 on real positions (random beginner games), plus the int8 version if --int8 is given.
 
-Usage: python tools/export_onnx.py CHECKPOINT.pt PATH_TO_code/zero OUT_BASENAME [--int8] [--label TEXT]
-   e.g. python tools/export_onnx.py checkpoints/meruem_gungi4_c2.pt ../RecursiveLLm/research_notes/code/zero public/gungi/models/meruem --int8
+Usage: python tools/export_onnx.py CHECKPOINT.pt PATH_TO_PYTHON_CODE OUT_BASENAME [--int8] [--label TEXT]
+   e.g. python tools/export_onnx.py checkpoints/meruem_gungi4_c2.pt PATH_TO_PYTHON_CODE public/gungi/models/meruem --int8
 """
 import argparse
 import json

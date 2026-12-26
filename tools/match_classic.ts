@@ -1,6 +1,6 @@
 /**
  * Meruem (ONNX network + Gumbel search, exactly as on the page) against the classic bot: an outside yardstick for Meruem Zero Gungi
- * (research_notes/GUNGI_ZERO_PLAN.md, phase 2h). The classic bot is the imitation teacher (level medium) and the page's strongest bot (hard).
+ * (phase 2h of the training plan). The classic bot is the imitation teacher (level medium) and the page's strongest bot (hard).
  * match_classic MODEL.onnx OUT.jsonl GAMES SEED [level=medium] [sims=32] [mode=beginner] [shield=0|1: mate shield at the root] [mat=A: value = (1-A) * net + A * tanh(quiescence score / 6)]
  *   [veto=D: after the search, a move the classic depth-2 search scores more than D below its best is replaced by Meruem's next candidate within D, else by the classic best]
  * Game i (0-based) uses the random stream seeded with SEED * 1000 + i; Meruem plays White when i is even, Black when i is odd.
