@@ -29,7 +29,7 @@ search-tree moves, network input and move indices. Details: `verify/RESULTS.md`.
 
 Short strength checks (Beginner rules, colours alternating, `verify/match_classic.ts` and `verify/match_meruem.ts`):
 Easy vs random 6-0; Medium vs Easy 8-0; Hard vs Medium 4 wins, 1 draw, 0 losses (5 games);
-Meruem (generation 41, 32 simulations): 18 wins, 1 draw, 1 loss against Easy (20 games) and 5 wins, 1 draw, 14 losses against Medium (20 games). The first version (generation 2) lost all 20 games against Easy under the same conditions. Newer checkpoints drop in (HANDOFF.md).
+Meruem (gungi7 generation 1, 32 simulations): 34 wins, 3 draws, 5 losses against Easy (42 games) and 44 wins, 9 draws, 45 losses against Medium (98 games). The previous version (gungi6 generation 41) scored 25-13-4 and 24-11-63 (wins-draws-losses) under the same conditions; the first one (generation 2) lost all 20 games against Easy. Newer checkpoints drop in (HANDOFF.md).
 
 ### Why there is no "known open-source Gungi bot"
 
