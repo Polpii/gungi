@@ -63,6 +63,7 @@ def main():
     ap.add_argument("--epochs", type=int, default=30); ap.add_argument("--scale", type=float, default=4.0)
     ap.add_argument("--lr", type=float, default=1e-3); ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--lam", type=float, default=1.0, help="target = lam * tanh(score / scale) + (1 - lam) * game result, where the result is known")
+    ap.add_argument("--init", default=None, help="start from this net (JSON written by this script) instead of a fresh one")
     ap.add_argument("--quiet", type=float, default=None, help="keep only positions where the quiescence score is within this of the hand-written evaluation (needs 4-column labels)")
     ap.add_argument("--residual", action="store_true", help="predict a correction added to the hand-written evaluation (column 2)")
     a = ap.parse_args()
@@ -78,6 +79,15 @@ def main():
     net = Net(a.H, a.H2).to(dev)
     if a.residual:
         nn.init.zeros_(net.l3.weight); nn.init.zeros_(net.l3.bias)
+    if a.init:
+        j0 = json.load(open(a.init))
+        assert (j0["H"], j0["H2"], bool(j0.get("residual"))) == (a.H, a.H2, a.residual), "init net shape or mode differs"
+        with torch.no_grad():
+            net.emb.weight.copy_(torch.tensor(j0["W1"]).view(NFEAT, a.H)); net.b1.copy_(torch.tensor(j0["b1"]))
+            net.l2.weight.copy_(torch.tensor(j0["W2"]).view(a.H, a.H2).t()); net.l2.bias.copy_(torch.tensor(j0["b2"]))
+            net.l3.weight.copy_(torch.tensor(j0["w3"]).view(1, a.H2)); net.l3.bias.fill_(j0["b3"])
+        net.to(dev)
+        print(f"initialised from {a.init}", flush=True)
     pred = (lambda raw, s: torch.tanh((s + a.scale * raw) / a.scale)) if a.residual else (lambda raw, s: torch.tanh(raw))
     opt = torch.optim.Adam(net.parameters(), lr=a.lr)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, a.epochs)
