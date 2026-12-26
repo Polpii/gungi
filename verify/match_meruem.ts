@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { Game } from "../src/gungi/engine/game";
 import { classicMove, type Level } from "../src/gungi/ai/classic";
 import { searchGumbel } from "../src/gungi/ai/mcts";
-const [opp, n, sims, model] = [process.argv[2] as Level | "random", +(process.argv[3] ?? 4), +(process.argv[4] ?? 32), process.argv[5] ?? "public/gungi/models/meruem_g7c1.int8.onnx"];
+const [opp, n, sims, model] = [process.argv[2] as Level | "random", +(process.argv[3] ?? 4), +(process.argv[4] ?? 32), process.argv[5] ?? "public/gungi/models/meruem_g7c4.int8.onnx"];
 ort.env.wasm.numThreads = 1;
 const s = await ort.InferenceSession.create(readFileSync(model));
 const ev = async (g: Game) => {
