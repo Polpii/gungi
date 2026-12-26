@@ -3,6 +3,7 @@
  * at a fixed depth, from the side to move. One line per position: score <TAB> hand-written evaluation <TAB> quiescence score <TAB> game result for the side to move (1, 0, -1) <TAB> feature indices (src/gungi/ai/evalnet.ts).
  * label_eval OUT.tsv DEPTH SHARD NSHARDS FILE.jsonl|DIR...   (a directory means every .jsonl below it, sorted; positions are split across shards by a hash of the position key)
  * With LABEL_NET=PATH.json in the environment, the search uses that learned evaluation at its leaves (phase 3c).
+ * With LABEL_MS=N, each position's search stops after N ms and keeps the deepest finished depth (default: no limit).
  */
 import { appendFileSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -32,7 +33,7 @@ for (const f of files) {
         const k = g.key();
         if (!seen.has(k) && hash(k) % nsh === shard) {
           seen.add(k);
-          const cs = classicScores(g, depth, 1e9, 0);
+          const cs = classicScores(g, depth, +(process.env.LABEL_MS ?? 1e9), 0);
           if (cs) {
             let top = -Infinity;
             for (const v of cs.scores.values()) if (v > top) top = v;
