@@ -25,7 +25,7 @@ The engine is a port of our Python engine (`gungigame.py`; the Python reference 
    ```
 2. Copy the code: `GungiWeb/src/gungi/` to `my-portfolio/src/components/gungi/` (the whole folder).
 3. Copy the static files: `GungiWeb/public/gungi/` to `my-portfolio/public/gungi/`. It must contain:
-   - `public/gungi/models/meruem.int8.onnx` (5.7 MB, the network)
+   - `public/gungi/models/meruem_g6c41.int8.onnx` (10.6 MB, the network; `meruem.json` names it)
    - `public/gungi/models/meruem.json` (model metadata, read by the interface)
    - `public/gungi/ort/ort-wasm-simd-threaded.wasm` (14.8 MB, the onnxruntime WebAssembly binary)
    (`meruem.onnx`, the full-precision model, is optional and not in git; the interface uses the int8 file.)
@@ -95,8 +95,8 @@ Notes for the integration:
 
 The interface reads `public/gungi/models/meruem.json`:
 ```json
-{ "name": "Meruem", "default": "int8", "label": "gungi4 generation 2 (early training)", "modes": ["beginner"],
-  "params": 5429024, "files": { "int8": "meruem.int8.onnx", "fp32": "meruem.onnx" }, ... }
+{ "name": "Meruem", "default": "int8", "label": "gungi6 generation 41", "modes": ["beginner"],
+  "params": 10167584, "files": { "int8": "meruem_g6c41.int8.onnx" }, ... }
 ```
 - `files[default]` is the ONNX file loaded. `label` and `params` are shown on the start screen.
 - `modes` lists the rule sets Meruem may play. The current net was trained on Beginner only, so Advanced is greyed out for Meruem.
@@ -112,7 +112,7 @@ the JSON to the portfolio's `public/gungi/models/`. To avoid stale browser cache
 The network must keep the same input/output format (`net.py` in the Python code: inputs `sq` [B,81,3] and `gl` [B,31] as int64,
 outputs `policy` [B,28513] and `value` [B,3]); the export script handles that.
 
-The current file is generation 2 of the run that started the same day: it plays like a beginner. The interface says so ("still young").
+The current file is gungi6 generation 41 (2026-12-26): it beats Easy (18 wins, 1 draw, 1 loss) and loses to Medium (5 wins, 1 draw, 14 losses), 20 games each at 32 simulations.
 
 ## Sizes
 
@@ -123,7 +123,7 @@ The current file is generation 2 of the run that started the same day: it plays 
 | Bot worker (classic bot + search) | 18 KB | | first bot move |
 | onnxruntime glue (JavaScript) | 75 KB | | first Meruem move |
 | `ort-wasm-simd-threaded.wasm` | 14.8 MB | 3.9 MB | first Meruem move |
-| `meruem.int8.onnx` | 5.7 MB | | first Meruem move |
+| `meruem_g6c41.int8.onnx` | 10.6 MB | | first Meruem move |
 
 Someone who only reads the rules, plays a friend or the classic bot never downloads the network or the WebAssembly.
 
@@ -164,7 +164,7 @@ src/gungi/
   components/Board.tsx, Tower.tsx, icons.tsx
   gungi.css
   index.ts
-public/gungi/models/    meruem.int8.onnx, meruem.json
+public/gungi/models/    meruem_g6c41.int8.onnx, meruem.json
 public/gungi/ort/       ort-wasm-simd-threaded.wasm
 tools/export_onnx.py    checkpoint -> ONNX (+ int8) + JSON, with a PyTorch comparison
 verify/                 faithfulness check (dump_python.py, verify.ts, RESULTS.md) and match_classic.ts
